@@ -1,12 +1,11 @@
+import os
 import pymupdf
 import pytesseract
 from PIL import Image
 from pypdf import PdfReader
 
-# Windows ke liye Tesseract ka exact path
-pytesseract.pytesseract.tesseract_cmd = (
-    r"C:\Program Files\Tesseract-OCR\tesseract.exe"
-)
+# Tesseract ka path .env se (TESSERACT_CMD), warna system PATH se
+pytesseract.pytesseract.tesseract_cmd = os.getenv("TESSERACT_CMD", "tesseract")
 
 
 def extract_text_from_pdf(file_path: str):

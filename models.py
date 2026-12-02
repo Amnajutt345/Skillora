@@ -41,6 +41,11 @@ class Profile(Base):
     location: Mapped[str | None] = mapped_column(String(100), nullable=True)
     cv_path: Mapped[str | None] = mapped_column(String(255), nullable=True)
     github_username: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    title: Mapped[str | None] = mapped_column(String(150), nullable=True)
+    contact: Mapped[str | None] = mapped_column(String(150), nullable=True)
+    education: Mapped[str | None] = mapped_column(Text, nullable=True)
+    experience: Mapped[str | None] = mapped_column(Text, nullable=True)
+    bio: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 
     skills = relationship(

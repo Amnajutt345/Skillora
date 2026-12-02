@@ -28,6 +28,11 @@ class ProfileFieldsBase(BaseModel):
     description: str | None = None
     qualification: str | None = None
     location: str | None = None
+    title: str | None = None
+    contact: str | None = None
+    education: str | None = None
+    experience: str | None = None
+    bio: str | None = None
 
 
 class SkillNameBase(BaseModel):
@@ -82,6 +87,11 @@ class ProfileOut(ORMBase):
     qualification: str | None = None
     location: str | None = None
     github_username: str | None = None
+    title: str | None = None
+    contact: str | None = None
+    education: str | None = None
+    experience: str | None = None
+    bio: str | None = None
 
 
 # RECRUITER PROFILE MODELS

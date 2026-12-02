@@ -317,6 +317,11 @@ def upload_cv(
             "cv_path": file_path
         }
 
+    except HTTPException:
+        db.rollback()
+        if os.path.exists(file_path):
+            os.remove(file_path)
+        raise
     except Exception as e:
         db.rollback()
         if os.path.exists(file_path):
