@@ -15,7 +15,25 @@ try:
     )
 
     if admin is None:
-        print("Admin account not found.")
+        password = getpass("Enter new password: ")
+        confirm_password = getpass("Confirm new password: ")
+
+        if len(password) < 8:
+            print("Password must be at least 8 characters.")
+
+        elif password != confirm_password:
+            print("Passwords do not match.")
+
+        else:
+            new_admin = User(
+                name="Admin",
+                email=email,
+                hashed_password=hash_password(password),
+                role="admin"
+            )
+            db.add(new_admin)
+            db.commit()
+            print("Admin account created successfully!")
 
     elif admin.role != "admin":
         print("This email does not belong to an admin account.")
