@@ -1,5 +1,24 @@
-from pydantic import BaseModel, EmailStr, Field, ConfigDict
+from datetime import datetime
+from pydantic import (
+    BaseModel,
+    EmailStr,
+    Field,
+    ConfigDict,
+    field_validator,
+    model_validator,
+)
 from typing import Literal
+
+
+def validate_password_strength(value: str) -> str:
+    """Passwords: 8-128 characters with at least one letter and one digit."""
+    if len(value) < 8:
+        raise ValueError("Password must be at least 8 characters")
+    if len(value) > 128:
+        raise ValueError("Password must be at most 128 characters")
+    if not any(c.isalpha() for c in value) or not any(c.isdigit() for c in value):
+        raise ValueError("Password must contain at least one letter and one number")
+    return value
 
 
 # REUSABLE BASE MODELS
@@ -24,15 +43,20 @@ class UserIdentityBase(BaseModel):
 
 
 class ProfileFieldsBase(BaseModel):
-    name: str
+    name: str = Field(min_length=1, max_length=100)
     description: str | None = None
-    qualification: str | None = None
-    location: str | None = None
-    title: str | None = None
-    contact: str | None = None
+    qualification: str | None = Field(default=None, max_length=150)
+    location: str | None = Field(default=None, max_length=100)
+    title: str | None = Field(default=None, max_length=150)
+    contact: str | None = Field(default=None, max_length=150)
     education: str | None = None
     experience: str | None = None
     bio: str | None = None
+
+    @field_validator("*", mode="before")
+    @classmethod
+    def strip_text(cls, value):
+        return value.strip() if isinstance(value, str) else value
 
 
 class SkillNameBase(BaseModel):
@@ -44,10 +68,28 @@ class SkillNameBase(BaseModel):
 class RegisterRequest(CredentialsBase):
     name: str = Field(min_length=2, max_length=100)
     role: Literal["developer", "recruiter"]
+    company_name: str | None = Field(default=None, max_length=150)
+
+    @field_validator("name", "company_name", mode="before")
+    @classmethod
+    def strip_text(cls, value):
+        return value.strip() if isinstance(value, str) else value
+
+    @field_validator("password")
+    @classmethod
+    def password_strength(cls, value):
+        return validate_password_strength(value)
+
+    @model_validator(mode="after")
+    def recruiter_needs_company(self):
+        if self.role == "recruiter" and (not self.company_name or len(self.company_name) < 2):
+            raise ValueError("Company name is required for recruiters")
+        return self
 
 
-class LoginRequest(CredentialsBase):
-    pass
+class LoginRequest(BaseModel):
+    email: EmailStr
+    password: str = Field(min_length=1, max_length=128)
 
 
 # AUTHENTICATION RESPONSE MODELS
@@ -77,7 +119,7 @@ class ProfileIn(ProfileFieldsBase):
 
 
 class ProfileUpdate(ProfileFieldsBase):
-    name: str | None = None
+    name: str | None = Field(default=None, min_length=1, max_length=100)
 
 
 class ProfileOut(ORMBase):
@@ -92,6 +134,8 @@ class ProfileOut(ORMBase):
     education: str | None = None
     experience: str | None = None
     bio: str | None = None
+    cv_filename: str | None = None
+    cv_uploaded_at: datetime | None = None
 
 
 # RECRUITER PROFILE MODELS
@@ -223,6 +267,29 @@ class CVUploadResponse(MessageBase):
     extracted_skills: list[str]
     added_skills: list[str]
     cv_path: str
+    filename: str | None = None
+    extracted_profile: dict[str, str] = {}
+    applied: bool = True
+
+
+class CVConfirmRequest(BaseModel):
+    skills: list[str] = Field(default_factory=list, max_length=200)
+    profile: dict[str, str] = Field(default_factory=dict)
+
+
+class SkillSetRequest(BaseModel):
+    skills: list[str] = Field(max_length=200)
+    # Optional origin for newly added skills, keyed by skill name
+    sources: dict[str, Literal["cv", "github", "manual"]] = Field(default_factory=dict)
+
+
+class CatalogueSkillOut(ORMBase):
+    id: int
+    name: str
+
+
+class ProfileSkillsOut(BaseModel):
+    skills: list[SkillOut]
 
 
 # PASSWORD RESET REQUEST MODELS
@@ -233,12 +300,28 @@ class ForgotPasswordRequest(BaseModel):
 
 class ResetPasswordRequest(BaseModel):
     token: str = Field(min_length=32)
-    new_password: str = Field(min_length=8)
+    new_password: str
+
+    @field_validator("new_password")
+    @classmethod
+    def password_strength(cls, value):
+        return validate_password_strength(value)
 
 
 class ChangePasswordRequest(BaseModel):
-    current_password: str
-    new_password: str = Field(min_length=8)
+    current_password: str = Field(min_length=1)
+    new_password: str
+
+    @field_validator("new_password")
+    @classmethod
+    def password_strength(cls, value):
+        return validate_password_strength(value)
+
+    @model_validator(mode="after")
+    def must_differ(self):
+        if self.current_password == self.new_password:
+            raise ValueError("New password must be different from the current password")
+        return self
 
 
 # JOB MODELS

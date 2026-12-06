@@ -3,17 +3,25 @@ import pymupdf
 import pytesseract
 from PIL import Image
 from pypdf import PdfReader
+from dotenv import load_dotenv
+
+load_dotenv()
 
 # Tesseract ka path .env se (TESSERACT_CMD), warna system PATH se
 pytesseract.pytesseract.tesseract_cmd = os.getenv("TESSERACT_CMD", "tesseract")
 
 
 def extract_text_from_pdf(file_path: str):
-    reader = PdfReader(file_path)
+    try:
+        reader = PdfReader(file_path)
+        pages = list(reader.pages)
+    except Exception:
+        # Encrypted/damaged structure: let OCR try to render it.
+        return _ocr_pdf(file_path)
 
     extracted_text = ""
 
-    for page in reader.pages:
+    for page in pages:
         page_text = page.extract_text()
 
         if page_text:
@@ -30,26 +38,41 @@ def extract_text_from_pdf(file_path: str):
         return extracted_text.strip()
 
     # Otherwise, use PyMuPDF and OCR for scanned PDFs
-    document = pymupdf.open(file_path)
+    try:
+        return _ocr_pdf(file_path)
+    except pytesseract.TesseractNotFoundError:
+        # OCR engine missing: fall back to whatever plain text the PDF had.
+        if extracted_text.strip():
+            return extracted_text.strip()
+        raise
 
+
+MAX_OCR_PAGES = 15
+
+
+def _ocr_pdf(file_path: str) -> str:
+    document = pymupdf.open(file_path)
     ocr_text = ""
 
-    for page in document:
-        pix = page.get_pixmap(
-            dpi=300,
-            colorspace=pymupdf.csRGB,
-            alpha=False
-        )
+    try:
+        for index, page in enumerate(document):
+            if index >= MAX_OCR_PAGES:
+                break
 
-        image = Image.frombytes(
-            "RGB",
-            [pix.width, pix.height],
-            pix.samples
-        )
+            pix = page.get_pixmap(
+                dpi=300,
+                colorspace=pymupdf.csRGB,
+                alpha=False
+            )
 
-        page_text = pytesseract.image_to_string(image)
-        ocr_text += page_text + "\n"
+            image = Image.frombytes(
+                "RGB",
+                [pix.width, pix.height],
+                pix.samples
+            )
 
-    document.close()
+            ocr_text += pytesseract.image_to_string(image) + "\n"
+    finally:
+        document.close()
 
     return ocr_text.strip()

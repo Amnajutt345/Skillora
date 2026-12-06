@@ -1,7 +1,8 @@
-// Data layer used by every page. Each function is async so it can later be swapped for a
-// fetch() call to the FastAPI backend without changing the pages.
+// Data layer used by every page.
+// Authentication, the developer profile, skills and CV upload talk to the FastAPI backend.
+// Jobs, GitHub, applications and the recruiter/admin screens still use the browser store.
 
-import { load, save, uid, sha256, getSession, setSession, clearSession } from './store.js';
+import { load, save, uid, getSession, setSession, clearSession, getToken, setToken, clearToken } from './store.js';
 import { verificationRows } from '../lib/verify.js';
 
 const fail = (message) => {
@@ -13,50 +14,253 @@ const pick = (obj, keys) => Object.fromEntries(keys.filter((k) => k in obj).map(
 const DEV_FIELDS = ['fullName', 'title', 'bio', 'education', 'experience', 'location', 'contact'];
 const REC_FIELDS = ['recruiterName', 'companyName', 'description', 'industry', 'website', 'contact', 'location'];
 
+// ---------- backend connection ----------
+export const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:8000').replace(/\/$/, '');
+
+export class ApiError extends Error {
+  constructor(message, status) {
+    super(message);
+    this.status = status;
+  }
+}
+
+// Turns FastAPI error bodies (string or validation list) into one readable message.
+function errorMessage(body, status) {
+  const detail = body?.detail;
+  if (typeof detail === 'string') return detail;
+  if (Array.isArray(detail)) {
+    return detail.map((d) => `${(d.loc || []).filter((x) => x !== 'body').join(' ')}: ${String(d.msg || '').replace(/^Value error, /, '')}`).join('; ');
+  }
+  if (status >= 500) return 'The server had a problem. Please try again.';
+  return 'Something went wrong. Please try again.';
+}
+
+async function request(path, { method = 'GET', json, form, auth = true } = {}) {
+  const headers = {};
+  const token = getToken();
+  if (auth && token) headers.Authorization = `Bearer ${token}`;
+  let body;
+  if (json !== undefined) {
+    headers['Content-Type'] = 'application/json';
+    body = JSON.stringify(json);
+  } else if (form) {
+    body = form;
+  }
+
+  let res;
+  try {
+    res = await fetch(`${API_URL}${path}`, { method, headers, body });
+  } catch {
+    throw new ApiError('Cannot reach the Skillora server. Check your connection and make sure the backend is running.', 0);
+  }
+
+  let data = null;
+  try {
+    data = await res.json();
+  } catch {
+    data = null;
+  }
+  if (!res.ok) {
+    // A rejected token means the session ended (logout elsewhere, expiry, password change, deactivation).
+    if (res.status === 401 && auth && token) {
+      clearToken();
+      clearSession();
+      window.dispatchEvent(new Event('skillora:session-ended'));
+    }
+    throw new ApiError(errorMessage(data, res.status), res.status);
+  }
+  return data;
+}
+
+// ---------- mapping between backend rows and the shapes the pages use ----------
+const SOURCE_LABEL = { cv: 'CV', github: 'GitHub', manual: 'Manual' };
+const SOURCE_KEY = { CV: 'cv', GitHub: 'github', Manual: 'manual' };
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+// Frontend profile field -> backend profile field
+const DEV_TO_API = { fullName: 'name', title: 'title', bio: 'bio', education: 'education', experience: 'experience', location: 'location', contact: 'contact' };
+
+const localUserId = (id) => `u${id}`;
+
+// Keeps a copy of the signed-in account in the browser store so the screens that
+// are not on the backend yet (jobs, GitHub, applications, recruiter/admin) keep working.
+function mirror(user, backendProfile, skillRows, recruiterProfile) {
+  const db = load();
+  const uidLocal = localUserId(user.user_id ?? user.id);
+  let u = db.users.find((x) => x.id === uidLocal);
+  if (!u) {
+    u = { id: uidLocal, email: user.email, role: user.role, status: 'active', createdAt: new Date().toISOString() };
+    db.users.push(u);
+  }
+  u.email = user.email;
+  u.role = user.role;
+  u.status = 'active';
+
+  let profile = null;
+  if (user.role === 'developer' && backendProfile) {
+    let dev = db.developers.find((d) => d.userId === uidLocal);
+    if (!dev) {
+      dev = { id: `d${backendProfile.id}`, userId: uidLocal, github: null, analysis: null };
+      db.developers.push(dev);
+    }
+    const rows = skillRows || [];
+    Object.assign(dev, {
+      fullName: backendProfile.name || '',
+      title: backendProfile.title || '',
+      bio: backendProfile.bio || '',
+      education: backendProfile.education || '',
+      experience: backendProfile.experience || '',
+      location: backendProfile.location || '',
+      contact: backendProfile.contact || '',
+      skills: rows.map((r) => r.name),
+      skillSources: Object.fromEntries(rows.map((r) => [r.name, SOURCE_LABEL[r.source] || 'Manual'])),
+      cv: backendProfile.cv_filename
+        ? { fileName: backendProfile.cv_filename, uploadedAt: backendProfile.cv_uploaded_at ? `${backendProfile.cv_uploaded_at}Z` : null, skillCount: rows.filter((r) => r.source === 'cv').length }
+        : null,
+    });
+    profile = dev;
+  } else if (user.role === 'recruiter') {
+    let rec = db.recruiters.find((r) => r.userId === uidLocal);
+    if (!rec) {
+      rec = { id: `r${user.user_id ?? user.id}`, userId: uidLocal, recruiterName: '', companyName: '', description: '', industry: '', website: '', contact: '', location: '', approval: { status: 'draft', feedback: '', submittedAt: null } };
+      db.recruiters.push(rec);
+    }
+    rec.recruiterName = user.name || rec.recruiterName;
+    if (recruiterProfile?.company_name) rec.companyName = recruiterProfile.company_name;
+    if (recruiterProfile?.company_website && !rec.website) rec.website = recruiterProfile.company_website;
+    if (recruiterProfile?.company_location && !rec.location) rec.location = recruiterProfile.company_location;
+    if (recruiterProfile?.company_description && !rec.description) rec.description = recruiterProfile.company_description;
+    profile = rec;
+  }
+  save(db);
+  setSession(uidLocal);
+  return { user: { id: uidLocal, email: user.email, role: user.role, name: user.name }, profile };
+}
+
+// Loads the developer profile from the backend; creates it on first sign-in (SRS: Build Profile).
+async function loadDeveloper(user) {
+  // Both requests start together; on a first sign-in the profile does not exist yet, so it is created.
+  const [profileResult, skillsResult] = await Promise.allSettled([request('/profile'), request('/profile/skills')]);
+  if (profileResult.status === 'fulfilled' && skillsResult.status === 'fulfilled') {
+    return { profile: profileResult.value, skills: skillsResult.value };
+  }
+  const failure = profileResult.status === 'rejected' ? profileResult.reason : skillsResult.reason;
+  if (failure.status !== 404) throw failure;
+  const profile = await request('/profile', { method: 'POST', json: { name: user.name } });
+  return { profile, skills: await request('/profile/skills') };
+}
+
+async function loadSession(user) {
+  if (user.role === 'developer') {
+    const { profile, skills } = await loadDeveloper(user);
+    return mirror(user, profile, skills);
+  }
+  if (user.role === 'recruiter') {
+    let rp = null;
+    try {
+      rp = await request('/recruiter/profile');
+    } catch (e) {
+      if (e.status !== 404) throw e;
+    }
+    return mirror(user, null, null, rp);
+  }
+  return mirror(user, null, null);
+}
+
 // ---------- authentication ----------
 export async function register({ role, fullName, email, password, companyName }) {
-  const db = load();
   const mail = clean(email).toLowerCase();
   if (!['developer', 'recruiter'].includes(role)) fail('Select a role.');
   if (!clean(fullName) || !mail || !password) fail('Fill in all required fields.');
-  if (!/^\S+@\S+\.\S+$/.test(mail)) fail('Enter a valid email address.');
-  if (password.length < 8) fail('Password must be at least 8 characters.');
-  if (db.users.some((u) => u.email === mail)) fail('An account with this email already exists.');
-  if (role === 'recruiter' && !clean(companyName)) fail('Enter your company name.');
+  if (clean(fullName).length < 2) fail('Enter your full name (at least 2 characters).');
+  if (!EMAIL_RE.test(mail)) fail('Enter a valid email address.');
+  passwordProblem(password);
+  if (role === 'recruiter' && clean(companyName).length < 2) fail('Enter your company name.');
 
-  const user = { id: uid(), email: mail, passHash: await sha256(password), role, status: 'active', createdAt: new Date().toISOString() };
-  db.users.push(user);
-  if (role === 'developer') {
-    db.developers.push({ id: uid(), userId: user.id, fullName: clean(fullName), title: '', bio: '', education: '', experience: '', location: '', contact: '', skills: [], skillSources: {}, cv: null, github: null, analysis: null });
-  } else {
-    db.recruiters.push({
-      id: uid(), userId: user.id, recruiterName: clean(fullName), companyName: clean(companyName), description: '', industry: '', website: '', contact: '', location: '',
-      approval: { status: 'draft', feedback: '', submittedAt: null },
-    });
-  }
-  save(db);
-  setSession(user.id);
-  return user;
+  await request('/auth/register', {
+    method: 'POST',
+    auth: false,
+    json: { name: clean(fullName), email: mail, password, role, company_name: role === 'recruiter' ? clean(companyName) : null },
+  });
+  return login(mail, password);
+}
+
+export function passwordProblem(password) {
+  if (password.length < 8) fail('Password must be at least 8 characters.');
+  if (!/[A-Za-z]/.test(password) || !/\d/.test(password)) fail('Password must contain at least one letter and one number.');
 }
 
 export async function login(email, password, { admin = false } = {}) {
-  const db = load();
-  const user = db.users.find((u) => u.email === clean(email).toLowerCase());
-  if (!user || user.passHash !== (await sha256(password))) fail('Incorrect email or password.');
-  if (admin && user.role !== 'admin') fail('This account is not an administrator.');
-  if (!admin && user.role === 'admin') fail('Administrators sign in through the admin login.');
-  if (user.status !== 'active') fail('This account has been deactivated. Contact an administrator.');
-  setSession(user.id);
-  return user;
+  const mail = clean(email).toLowerCase();
+  if (!mail || !password) fail('Enter your email and password.');
+  if (!EMAIL_RE.test(mail)) fail('Enter a valid email address.');
+  const res = await request(admin ? '/auth/admin/login' : '/auth/login', { method: 'POST', auth: false, json: { email: mail, password } });
+  setToken(res.access_token);
+  try {
+    const session = await loadSession({ user_id: res.user_id, name: res.name, role: res.role, email: mail });
+    return { ...session.user, session };
+  } catch (e) {
+    clearToken();
+    clearSession();
+    throw e;
+  }
 }
 
-export function logout() {
+// Restores the session after a page reload by asking the backend who the token belongs to.
+export async function restoreSession() {
+  if (!getToken()) return null;
+  try {
+    const me = await request('/auth/me');
+    return await loadSession({ user_id: me.user_id, name: me.name, role: me.role, email: me.email });
+  } catch (e) {
+    if (e.status === 401 || e.status === 403) {
+      clearToken();
+      clearSession();
+      return null;
+    }
+    throw e;
+  }
+}
+
+export async function logout() {
+  try {
+    if (getToken()) await request('/auth/logout', { method: 'POST' });
+  } catch {
+    // The token is dropped locally even if the server could not be reached.
+  }
+  clearToken();
   clearSession();
 }
 
+export async function forgotPassword(email) {
+  const mail = clean(email).toLowerCase();
+  if (!EMAIL_RE.test(mail)) fail('Enter a valid email address.');
+  const res = await request('/auth/forgot-password', { method: 'POST', auth: false, json: { email: mail } });
+  return res.message;
+}
+
+export async function resetPassword(token, newPassword) {
+  if (!clean(token)) fail('Enter the reset token from your email.');
+  passwordProblem(newPassword);
+  const res = await request('/auth/reset-password', { method: 'POST', auth: false, json: { token: clean(token), new_password: newPassword } });
+  return res.message;
+}
+
+// Changing the password ends every session, so the user signs in again afterwards.
+export async function changePassword(currentPassword, newPassword) {
+  if (!currentPassword) fail('Enter your current password.');
+  passwordProblem(newPassword);
+  if (currentPassword === newPassword) fail('The new password must be different from the current one.');
+  const res = await request('/auth/change-password', { method: 'POST', json: { current_password: currentPassword, new_password: newPassword } });
+  clearToken();
+  clearSession();
+  return res.message;
+}
+
+// Synchronous view of the mirrored session (used by code that already has a signed-in user).
 export function getCurrent() {
   const id = getSession();
-  if (!id) return null;
+  if (!id || !getToken()) return null;
   const db = load();
   const user = db.users.find((u) => u.id === id);
   if (!user || user.status !== 'active') return null;
@@ -79,24 +283,26 @@ export async function updateDeveloper(id, patch) {
   const db = load();
   const dev = db.developers.find((d) => d.id === id);
   if (!dev) fail('Developer not found.');
-  const next = pick(patch, DEV_FIELDS);
-  if ('fullName' in next && !next.fullName) fail('Full name is required.');
+
+  const body = {};
+  Object.entries(DEV_TO_API).forEach(([key, apiKey]) => {
+    if (key in patch) body[apiKey] = clean(patch[key]);
+  });
+  if ('fullName' in body && !body.name) fail('Full name is required.');
+  if (Object.keys(body).length) await request('/profile', { method: 'PUT', json: body });
+
   if (Array.isArray(patch.skills)) {
-    const catalogue = new Map(db.skills.map((s) => [s.name.toLowerCase(), s.name]));
-    next.skills = [...new Set(patch.skills.map((s) => catalogue.get(String(s).toLowerCase())).filter(Boolean))];
-    // remember where each skill came from (CV, GitHub or Manual)
-    const sources = { ...(dev.skillSources || {}), ...(patch.sources || {}) };
-    next.skills.forEach((s) => {
-      if (!sources[s]) sources[s] = 'Manual';
+    const sources = {};
+    Object.entries({ ...(dev.skillSources || {}), ...(patch.sources || {}) }).forEach(([name, label]) => {
+      sources[name] = SOURCE_KEY[label] || 'manual';
     });
-    Object.keys(sources).forEach((k) => {
-      if (!next.skills.includes(k)) delete sources[k];
-    });
-    next.skillSources = sources;
+    await request('/profile/skills', { method: 'PUT', json: { skills: patch.skills, sources } });
   }
-  Object.assign(dev, next);
-  save(db);
-  return withUser(db, dev);
+
+  const me = getCurrent();
+  const [profile, skills] = await Promise.all([request('/profile'), request('/profile/skills')]);
+  const session = mirror({ user_id: dev.userId.slice(1), email: me?.user.email, role: 'developer', name: profile.name }, profile, skills);
+  return withUser(load(), session.profile);
 }
 
 export async function setUserStatus(userId, status) {
@@ -185,7 +391,26 @@ export async function reviewCompany(id, decision, feedback = '') {
 // ---------- skill catalogue ----------
 export const skillUsage = (db, name) => db.developers.filter((d) => d.skills.some((s) => s.toLowerCase() === name.toLowerCase())).length;
 
+// Developers and recruiters read the approved catalogue from the backend (and keep a copy for the
+// screens that validate against it); the admin screen still manages its own list.
+async function syncCatalogue() {
+  const rows = await request('/profile/catalogue');
+  const db = load();
+  const known = new Map(db.skills.map((s) => [s.name.toLowerCase(), s]));
+  rows.forEach((r) => {
+    if (!known.has(r.name.toLowerCase())) db.skills.push({ id: uid(), name: r.name, category: 'Skill' });
+  });
+  save(db);
+}
+
 export async function listSkills() {
+  if (getToken() && getCurrent()?.user.role !== 'admin') {
+    try {
+      await syncCatalogue();
+    } catch (e) {
+      if (!(e instanceof ApiError) || e.status === 0 || e.status >= 500) throw e;
+    }
+  }
   const db = load();
   return db.skills.map((s) => ({ ...s, usage: skillUsage(db, s.name) })).sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -330,20 +555,25 @@ export async function getAdminStatistics({ from = '', to = '' } = {}) {
   };
 }
 
-// ---------- CV (text and skills are extracted in the browser, then confirmed here) ----------
-export async function confirmCv(devId, { fileName, text, skills }) {
-  const db = load();
-  const dev = db.developers.find((d) => d.id === devId);
-  if (!dev) fail('Developer not found.');
-  const catalogue = new Map(db.skills.map((s) => [s.name.toLowerCase(), s.name]));
-  const confirmed = [...new Set(skills.map((s) => catalogue.get(String(s).toLowerCase())).filter(Boolean))];
-  dev.skills = [...new Set([...dev.skills, ...confirmed])];
-  dev.skillSources = dev.skillSources || {};
-  confirmed.forEach((s) => {
-    if (!dev.skillSources[s] || dev.skillSources[s] === 'Manual') dev.skillSources[s] = 'CV';
-  });
-  dev.cv = { fileName, uploadedAt: new Date().toISOString(), text: String(text || '').slice(0, 20000), skillCount: confirmed.length };
-  save(db);
+// ---------- CV (uploaded to the backend: text extraction, OCR for scans, skill and profile extraction) ----------
+const MAX_CV_BYTES = 5 * 1024 * 1024;
+
+// Step 1: send the PDF. The backend returns what it found; nothing is added to the profile yet.
+export async function uploadCv(file) {
+  if (!file) fail('Choose a file first.');
+  if (!file.name.toLowerCase().endsWith('.pdf')) fail('Unsupported file type. Upload a PDF CV.');
+  if (file.size > MAX_CV_BYTES) fail('The file is larger than 5 MB.');
+  if (file.size === 0) fail('The file is empty.');
+  const form = new FormData();
+  form.append('file', file);
+  const res = await request('/profile/cv?apply=false', { method: 'POST', form });
+  return { fileName: res.filename || file.name, skills: res.extracted_skills, info: res.extracted_profile || {} };
+}
+
+// Step 2: apply the reviewed skills and profile information to the developer profile.
+export async function confirmCv(devId, { skills, info = {} }) {
+  await request('/profile/cv/confirm', { method: 'POST', json: { skills, profile: info } });
+  return updateDeveloper(devId, {});
 }
 
 // ---------- jobs, applications, notifications ----------

@@ -62,6 +62,12 @@ def get_current_user(
             detail="User not found"
         )
 
+    if not user.is_active:
+        raise HTTPException(
+            status_code=403,
+            detail="This account has been deactivated. Contact an administrator."
+        )
+
     if payload.get("token_version") != user.token_version:
         raise HTTPException(
             status_code=401,

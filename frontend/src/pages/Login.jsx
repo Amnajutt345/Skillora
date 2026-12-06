@@ -4,7 +4,7 @@ import { homeFor, useAuth } from '../context/AuthContext.jsx';
 import { Field } from '../components/ui.jsx';
 
 export default function Login({ admin = false }) {
-  const { user, signIn } = useAuth();
+  const { user, signIn, startupError } = useAuth();
   const nav = useNavigate();
   const [form, setForm] = useState({ email: '', password: '' });
   const [show, setShow] = useState(false);
@@ -42,8 +42,9 @@ export default function Login({ admin = false }) {
         <label className="check">
           <input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} /> Show password
         </label>
-        {error && <div className="alert err" role="alert">{error}</div>}
+        {(error || startupError) && <div className="alert err" role="alert">{error || startupError}</div>}
         <button className="btn" disabled={busy}>{busy ? 'Signing in…' : 'Login'}</button>
+        {!admin && <p className="muted small"><Link to="/forgot-password">Forgot password?</Link></p>}
         {admin ? (
           <p className="muted small">Admin accounts are not created through public registration.</p>
         ) : (

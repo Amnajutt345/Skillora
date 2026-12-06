@@ -2,15 +2,24 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.jsx';
 import * as api from '../../api/api.js';
-import { extractSkills, readCv } from '../../lib/cv.js';
 import { useToast } from '../../components/toast.jsx';
-import { Chip, PageHead, fmtDate } from '../../components/ui.jsx';
+import { Chip, Field, PageHead, fmtDate } from '../../components/ui.jsx';
 import SkillPicker from '../../components/SkillPicker.jsx';
 
 const STEPS = ['Uploading', 'Processing document', 'Extracting skills', 'Extraction completed'];
+const INFO_FIELDS = [
+  ['title', 'Professional title'],
+  ['contact', 'Contact information'],
+  ['qualification', 'Qualification'],
+  ['education', 'Education'],
+  ['experience', 'Experience'],
+  ['bio', 'Short bio'],
+];
 
 export default function CvUpload() {
   const { profile, refresh } = useAuth();
+  const [info, setInfo] = useState({});
+  const [busy, setBusy] = useState(false);
   const toast = useToast();
   const nav = useNavigate();
   const input = useRef(null);
@@ -18,7 +27,6 @@ export default function CvUpload() {
   const [step, setStep] = useState(0); // 0 idle, 1-4 progress, -1 failed
   const [error, setError] = useState('');
   const [file, setFile] = useState(null);
-  const [text, setText] = useState('');
   const [skills, setSkills] = useState([]);
   const [over, setOver] = useState(false);
 
@@ -27,7 +35,7 @@ export default function CvUpload() {
   }, []);
 
   const reset = () => {
-    setStep(0); setError(''); setFile(null); setText(''); setSkills([]);
+    setStep(0); setError(''); setFile(null); setSkills([]); setInfo({});
     if (input.current) input.current.value = '';
   };
 
@@ -38,10 +46,15 @@ export default function CvUpload() {
     setStep(1);
     try {
       setStep(2);
-      const t = await readCv(f);
+      const result = await api.uploadCv(f);
       setStep(3);
-      setText(t);
-      setSkills(extractSkills(t, catalogue.map((s) => s.name)));
+      // Only fill profile fields that are still empty, so existing details are never overwritten.
+      const fresh = {};
+      INFO_FIELDS.forEach(([key]) => {
+        if (result.info[key] && !String(profile[key] || '').trim()) fresh[key] = result.info[key];
+      });
+      setInfo(fresh);
+      setSkills(result.skills);
       setStep(4);
     } catch (e) {
       setError(e.message);
@@ -50,14 +63,17 @@ export default function CvUpload() {
   };
 
   const confirm = async () => {
+    setBusy(true);
+    setError('');
     try {
-      await api.confirmCv(profile.id, { fileName: file.name, text, skills });
+      await api.confirmCv(profile.id, { skills, info });
       refresh();
-      toast.success('Skill Sheet updated from your CV.');
+      toast.success('Profile and Skill Sheet updated from your CV.');
       nav('/developer/view');
     } catch (e) {
       setError(e.message);
     }
+    setBusy(false);
   };
 
   return (
@@ -72,11 +88,11 @@ export default function CvUpload() {
         onDrop={(e) => { e.preventDefault(); setOver(false); handle(e.dataTransfer.files[0]); }}
       >
         <p>Drag and drop your CV here</p>
-        <p className="muted">PDF or plain text (.txt), up to 5 MB. Scanned image PDFs are not supported.</p>
+        <p className="muted">PDF only, up to 5 MB. Scanned PDFs are read with OCR, which can take a little longer.</p>
         <div>
           <label className="btn">
             Browse Files
-            <input ref={input} type="file" accept=".pdf,.txt" hidden onChange={(e) => handle(e.target.files[0])} />
+            <input ref={input} type="file" accept=".pdf,application/pdf" hidden onChange={(e) => handle(e.target.files[0])} />
           </label>
         </div>
         {file && <p className="small">Selected file: <b>{file.name}</b></p>}
@@ -101,10 +117,23 @@ export default function CvUpload() {
           <h2>Extracted skills</h2>
           {skills.length === 0 && <p className="muted">No catalogue skills were found in this CV. You can add skills below.</p>}
           <SkillPicker value={skills} onChange={setSkills} catalogue={catalogue} />
-          <p className="muted">Review the skills before confirming. Nothing is added to your Skill Sheet until you confirm.</p>
+          {Object.keys(info).length > 0 && (
+            <>
+              <h2>Profile details found in your CV</h2>
+              <p className="muted">These fill only the profile fields that are currently empty. Edit or clear them as needed.</p>
+              {INFO_FIELDS.filter(([key]) => key in info).map(([key, label]) => (
+                <Field key={key} label={label}>
+                  {['education', 'experience', 'bio'].includes(key)
+                    ? <textarea className="in" rows="4" value={info[key]} onChange={(e) => setInfo({ ...info, [key]: e.target.value })} />
+                    : <input className="in" value={info[key]} onChange={(e) => setInfo({ ...info, [key]: e.target.value })} />}
+                </Field>
+              ))}
+            </>
+          )}
+          <p className="muted">Review the details before confirming. Nothing is added to your profile or Skill Sheet until you confirm.</p>
           {error && <div className="alert err" role="alert">{error}</div>}
           <div className="row">
-            <button className="btn" onClick={confirm} disabled={skills.length === 0}>Confirm Skill Sheet</button>
+            <button className="btn" onClick={confirm} disabled={busy || (skills.length === 0 && Object.keys(info).length === 0)}>{busy ? 'Saving…' : 'Confirm and Save'}</button>
             <button className="btn ghost" onClick={reset}>Re-upload CV</button>
           </div>
         </section>

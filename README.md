@@ -934,3 +934,32 @@ Potential future improvements include:
 - Document newly implemented endpoints.
 
 **Skillora Backend — FastAPI, PostgreSQL, and REST API.**
+
+
+# Integration notes (auth, profile, CV)
+
+The React app in `frontend/` now talks to this API for **authentication, the developer profile, skills and CV upload**.
+Jobs, GitHub analysis, applications and the recruiter/admin screens still use browser storage until they are integrated.
+
+## Run both sides
+
+```bash
+# backend (needs .env with the Supabase DB_* values and SECRET_KEY)
+venv\Scripts\python.exe -m uvicorn main:app --reload --port 8000
+
+# frontend (set VITE_API_URL in frontend/.env if the API is not on localhost:8000)
+cd frontend && npm install && npm run dev
+```
+
+## Endpoints added or changed
+| Endpoint | Purpose |
+|---|---|
+| `POST /auth/register` | Strong-password and email validation; recruiters send `company_name` |
+| `POST /auth/login`, `POST /auth/admin/login` | Role-checked logins; deactivated accounts get 403 |
+| `POST /auth/forgot-password`, `/auth/reset-password`, `/auth/change-password` | Reset link goes by SMTP (`SMTP_*` in `.env`) or, if not configured, is printed in the server console |
+| `GET /profile/catalogue` | Approved skills a developer can pick from |
+| `PUT /profile/skills` | Replace the profile skill list |
+| `POST /profile/cv?apply=false` | Upload PDF (OCR for scans); returns skills and profile info for review |
+| `POST /profile/cv/confirm` | Save the reviewed skills and profile info |
+
+Existing databases are upgraded automatically on startup (`database.ensure_schema`): `users.is_active`, `profiles.cv_filename`, `cv_uploaded_at`, `cv_text`.

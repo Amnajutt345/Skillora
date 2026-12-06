@@ -65,7 +65,7 @@ export default function Register() {
         <Field label="Full name"><input className="in" value={form.fullName} onChange={set('fullName')} /></Field>
         {role === 'recruiter' && <Field label="Company name"><input className="in" value={form.companyName} onChange={set('companyName')} /></Field>}
         <Field label="Email"><input className="in" type="email" value={form.email} onChange={set('email')} /></Field>
-        <Field label="Password" hint="At least 8 characters."><input className="in" type="password" autoComplete="new-password" value={form.password} onChange={set('password')} /></Field>
+        <Field label="Password" hint="At least 8 characters with a letter and a number."><input className="in" type="password" autoComplete="new-password" value={form.password} onChange={set('password')} /></Field>
         <Field label="Confirm password"><input className="in" type="password" autoComplete="new-password" value={form.confirm} onChange={set('confirm')} /></Field>
         {error && <div className="alert err" role="alert">{error}</div>}
         <button className="btn" disabled={busy}>{busy ? 'Creating account…' : 'Register'}</button>

@@ -3,6 +3,7 @@ import { useAuth } from '../../context/AuthContext.jsx';
 import * as api from '../../api/api.js';
 import { useToast } from '../../components/toast.jsx';
 import { Field, PageHead } from '../../components/ui.jsx';
+import ChangePassword from '../../components/ChangePassword.jsx';
 
 const FIELDS = ['fullName', 'title', 'location', 'contact', 'education', 'experience', 'bio'];
 
@@ -30,6 +31,7 @@ export default function Settings() {
   };
 
   return (
+    <>
     <form onSubmit={save}>
       <PageHead title="Developer Settings" subtitle="Account details and editable profile information." />
       <div className="grid2">
@@ -37,7 +39,7 @@ export default function Settings() {
           <h2>Account information</h2>
           <p><b>Email</b><br /><span className="muted">{user.email}</span></p>
           <p><b>Account type</b><br /><span className="muted">Developer</span></p>
-          <p className="muted small">Email and password changes are not available in this application.</p>
+          <p className="muted small">Your email address cannot be changed. You can change your password below.</p>
         </section>
         <section className="card stack">
           <h2>Profile information</h2>
@@ -62,5 +64,7 @@ export default function Settings() {
         <button className="btn" disabled={busy}>{busy ? 'Saving…' : 'Save Settings'}</button>
       </div>
     </form>
+    <ChangePassword />
+    </>
   );
 }

@@ -51,3 +51,9 @@ export function load() {
 export const getSession = () => localStorage.getItem(SESSION);
 export const setSession = (id) => localStorage.setItem(SESSION, id);
 export const clearSession = () => localStorage.removeItem(SESSION);
+
+// JWT issued by the FastAPI backend
+const TOKEN = 'skillora_token';
+export const getToken = () => localStorage.getItem(TOKEN);
+export const setToken = (t) => localStorage.setItem(TOKEN, t);
+export const clearToken = () => localStorage.removeItem(TOKEN);

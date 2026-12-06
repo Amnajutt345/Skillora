@@ -4,6 +4,8 @@ import Layout from './components/Layout.jsx';
 import Landing from './pages/Landing.jsx';
 import Login from './pages/Login.jsx';
 import Register from './pages/Register.jsx';
+import ForgotPassword from './pages/ForgotPassword.jsx';
+import ResetPassword from './pages/ResetPassword.jsx';
 import DevProfile from './pages/developer/Profile.jsx';
 import DevGithub from './pages/developer/GitHub.jsx';
 import DevAnalysis from './pages/developer/Analysis.jsx';
@@ -44,6 +46,8 @@ export default function App() {
       <Route path="/login" element={<Login />} />
       <Route path="/admin/login" element={<Login admin />} />
       <Route path="/register" element={<Register />} />
+      <Route path="/forgot-password" element={<ForgotPassword />} />
+      <Route path="/reset-password" element={<ResetPassword />} />
 
       <Route path="/developer" element={<Layout role="developer" />}>
         <Route path="dashboard" element={<DevDashboard />} />

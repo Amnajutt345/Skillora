@@ -42,3 +42,22 @@ def get_db():
         yield db
     finally:
         db.close()
+
+
+# Columns added after the first release. create_all() never alters existing
+# tables, so these idempotent statements bring an existing database up to date.
+_SCHEMA_UPGRADES = [
+    "ALTER TABLE users ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT TRUE",
+    "ALTER TABLE profiles ADD COLUMN IF NOT EXISTS cv_filename VARCHAR(255)",
+    "ALTER TABLE profiles ADD COLUMN IF NOT EXISTS cv_uploaded_at TIMESTAMP",
+    "ALTER TABLE profiles ADD COLUMN IF NOT EXISTS cv_text TEXT",
+]
+
+
+def ensure_schema():
+    from sqlalchemy import text
+
+    Base.metadata.create_all(bind=engine)
+    with engine.begin() as conn:
+        for statement in _SCHEMA_UPGRADES:
+            conn.execute(text(statement))

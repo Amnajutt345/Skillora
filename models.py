@@ -20,6 +20,14 @@ class User(Base):
         nullable=False
     )
 
+    # False = account deactivated by an admin (cannot log in)
+    is_active: Mapped[bool] = mapped_column(
+        Boolean,
+        default=True,
+        server_default="true",
+        nullable=False
+    )
+
 
 class RevokedToken(Base):
     __tablename__ = "revoked_tokens"
@@ -40,6 +48,9 @@ class Profile(Base):
     qualification: Mapped[str | None] = mapped_column(String(150), nullable=True)
     location: Mapped[str | None] = mapped_column(String(100), nullable=True)
     cv_path: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    cv_filename: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    cv_uploaded_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    cv_text: Mapped[str | None] = mapped_column(Text, nullable=True)
     github_username: Mapped[str | None] = mapped_column(String(100), nullable=True)
     title: Mapped[str | None] = mapped_column(String(150), nullable=True)
     contact: Mapped[str | None] = mapped_column(String(150), nullable=True)
