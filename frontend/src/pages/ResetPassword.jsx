@@ -36,7 +36,7 @@ export default function ResetPassword() {
         {!params.get('token') && (
           <Field label="Reset token"><input className="in" value={token} onChange={(e) => setToken(e.target.value)} autoComplete="off" /></Field>
         )}
-        <Field label="New password" hint="At least 8 characters with a letter and a number.">
+        <Field label="New password" hint="At least 8 characters with an uppercase letter, a lowercase letter, a number and a special character.">
           <input className="in" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
         </Field>
         <Field label="Confirm new password">

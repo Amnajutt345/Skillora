@@ -35,7 +35,7 @@ export default function ChangePassword({ loginPath = '/login' }) {
     <form className="card stack" onSubmit={submit} noValidate>
       <h2>Change password</h2>
       <Field label="Current password"><input className="in" type="password" autoComplete="current-password" value={form.current} onChange={set('current')} /></Field>
-      <Field label="New password" hint="At least 8 characters with a letter and a number."><input className="in" type="password" autoComplete="new-password" value={form.next} onChange={set('next')} /></Field>
+      <Field label="New password" hint="At least 8 characters with an uppercase letter, a lowercase letter, a number and a special character."><input className="in" type="password" autoComplete="new-password" value={form.next} onChange={set('next')} /></Field>
       <Field label="Confirm new password"><input className="in" type="password" autoComplete="new-password" value={form.confirm} onChange={set('confirm')} /></Field>
       {error && <div className="alert err" role="alert">{error}</div>}
       <div className="row"><button className="btn" disabled={busy}>{busy ? 'Changing…' : 'Change password'}</button></div>

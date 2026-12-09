@@ -3,7 +3,27 @@ from sqlalchemy import select
 
 from database import SessionLocal
 from models import User
+from schemas import validate_password_strength
 from security import hash_password
+
+
+def ask_password():
+    """Ask for a new password. Returns it, or None if it is not acceptable."""
+    password = getpass("Enter new password: ")
+    confirm_password = getpass("Confirm new password: ")
+
+    try:
+        validate_password_strength(password)
+    except ValueError as exc:
+        print(exc)
+        return None
+
+    if password != confirm_password:
+        print("Passwords do not match.")
+        return None
+
+    return password
+
 
 db = SessionLocal()
 
@@ -15,16 +35,9 @@ try:
     )
 
     if admin is None:
-        password = getpass("Enter new password: ")
-        confirm_password = getpass("Confirm new password: ")
+        password = ask_password()
 
-        if len(password) < 8:
-            print("Password must be at least 8 characters.")
-
-        elif password != confirm_password:
-            print("Passwords do not match.")
-
-        else:
+        if password:
             new_admin = User(
                 name="Admin",
                 email=email,
@@ -39,17 +52,11 @@ try:
         print("This email does not belong to an admin account.")
 
     else:
-        password = getpass("Enter new password: ")
-        confirm_password = getpass("Confirm new password: ")
+        password = ask_password()
 
-        if len(password) < 8:
-            print("Password must be at least 8 characters.")
-
-        elif password != confirm_password:
-            print("Passwords do not match.")
-
-        else:
+        if password:
             admin.hashed_password = hash_password(password)
+            admin.token_version += 1
             db.commit()
             print("Admin password updated successfully!")
 

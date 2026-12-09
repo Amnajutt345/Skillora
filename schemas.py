@@ -11,13 +11,20 @@ from typing import Literal
 
 
 def validate_password_strength(value: str) -> str:
-    """Passwords: 8-128 characters with at least one letter and one digit."""
+    """Passwords: 8-128 characters with an uppercase letter, a lowercase letter,
+    a number and a special character."""
     if len(value) < 8:
         raise ValueError("Password must be at least 8 characters")
     if len(value) > 128:
         raise ValueError("Password must be at most 128 characters")
-    if not any(c.isalpha() for c in value) or not any(c.isdigit() for c in value):
-        raise ValueError("Password must contain at least one letter and one number")
+    if not any(c.isupper() for c in value):
+        raise ValueError("Password must contain at least one uppercase letter")
+    if not any(c.islower() for c in value):
+        raise ValueError("Password must contain at least one lowercase letter")
+    if not any(c.isdigit() for c in value):
+        raise ValueError("Password must contain at least one number")
+    if not any(not c.isalnum() and not c.isspace() for c in value):
+        raise ValueError("Password must contain at least one special character")
     return value
 
 

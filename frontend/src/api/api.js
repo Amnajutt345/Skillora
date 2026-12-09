@@ -187,7 +187,11 @@ export async function register({ role, fullName, email, password, companyName })
 
 export function passwordProblem(password) {
   if (password.length < 8) fail('Password must be at least 8 characters.');
-  if (!/[A-Za-z]/.test(password) || !/\d/.test(password)) fail('Password must contain at least one letter and one number.');
+  if (password.length > 128) fail('Password must be at most 128 characters.');
+  if (!/[A-Z]/.test(password)) fail('Password must contain at least one uppercase letter.');
+  if (!/[a-z]/.test(password)) fail('Password must contain at least one lowercase letter.');
+  if (!/\d/.test(password)) fail('Password must contain at least one number.');
+  if (!/[^A-Za-z0-9\s]/.test(password)) fail('Password must contain at least one special character (e.g. @, #, !, $).');
 }
 
 export async function login(email, password, { admin = false } = {}) {
