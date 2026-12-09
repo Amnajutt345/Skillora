@@ -6,7 +6,7 @@ from fastapi.responses import JSONResponse
 
 from database import ensure_schema
 import models  # noqa: F401  (registers tables)
-from routers import auth, profile, admin, recruiter, jobs
+from routers import auth, profile, picture, admin, recruiter, jobs
 
 app = FastAPI(title="Skillora API")
 
@@ -51,6 +51,7 @@ ensure_schema()
 
 app.include_router(auth.router)
 app.include_router(profile.router)
+app.include_router(picture.router)
 app.include_router(admin.router)
 app.include_router(recruiter.router)
 app.include_router(jobs.router)

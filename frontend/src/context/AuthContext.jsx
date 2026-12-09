@@ -11,6 +11,7 @@ export function AuthProvider({ children }) {
   const [session, setSession] = useState(null);
   const [ready, setReady] = useState(false);
   const [startupError, setStartupError] = useState('');
+  const [picture, setPicture] = useState(null);
 
   // After a reload the backend confirms who the stored token belongs to.
   useEffect(() => {
@@ -27,6 +28,20 @@ export function AuthProvider({ children }) {
       window.removeEventListener('skillora:session-ended', ended);
     };
   }, []);
+
+  // The profile picture belongs to developers and recruiters; it is loaded after every
+  // sign-in or reload and cleared on sign-out.
+  const uid = session?.user?.id;
+  const role = session?.user?.role;
+  useEffect(() => {
+    setPicture(null);
+    if (!uid || (role !== 'developer' && role !== 'recruiter')) return undefined;
+    let alive = true;
+    api.getPicture().then((p) => alive && setPicture(p)).catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [uid, role]);
 
   // Re-read the signed-in user and profile after any change.
   const refresh = useCallback(() => setSession(api.getCurrent()), []);
@@ -54,7 +69,7 @@ export function AuthProvider({ children }) {
   if (!ready) return <div className="auth-page"><p className="muted" role="status">Loading…</p></div>;
 
   return (
-    <AuthContext.Provider value={{ user: session?.user ?? null, profile: session?.profile ?? null, startupError, refresh, signIn, signUp, signOut, endSession }}>
+    <AuthContext.Provider value={{ user: session?.user ?? null, profile: session?.profile ?? null, startupError, picture, setPicture, refresh, signIn, signUp, signOut, endSession }}>
       {children}
     </AuthContext.Provider>
   );

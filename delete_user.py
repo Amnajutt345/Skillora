@@ -18,6 +18,7 @@ from models import (
     Job,
     PasswordResetToken,
     Profile,
+    ProfilePicture,
     ProfileSkill,
     RecruiterProfile,
     User,
@@ -37,6 +38,7 @@ def delete_users(db, users):
     db.execute(delete(Job).where(Job.recruiter_id.in_(ids)))
     db.execute(delete(Company).where(Company.recruiter_id.in_(ids)))
     db.execute(delete(RecruiterProfile).where(RecruiterProfile.user_id.in_(ids)))
+    db.execute(delete(ProfilePicture).where(ProfilePicture.user_id.in_(ids)))
     db.execute(delete(PasswordResetToken).where(PasswordResetToken.user_id.in_(ids)))
     db.execute(delete(User).where(User.id.in_(ids)))
     db.commit()
@@ -82,7 +84,7 @@ def main(argv):
             return
 
         print("These accounts will be PERMANENTLY deleted with their profile, skills,")
-        print("company details, jobs and reset tokens:")
+        print("company details, jobs, profile picture and reset tokens:")
         show(targets)
 
         if input(f"Type DELETE to remove {len(targets)} account(s): ").strip() != "DELETE":

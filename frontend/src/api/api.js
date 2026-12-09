@@ -575,6 +575,31 @@ export async function uploadCv(file) {
   return { fileName: res.filename || file.name, skills: res.extracted_skills, info: res.extracted_profile || {} };
 }
 
+// ---------- profile picture (developers and recruiters) ----------
+const MAX_PICTURE_BYTES = 5 * 1024 * 1024;
+
+// Returns the picture as a data: URL, or null when none is uploaded.
+export async function getPicture() {
+  return (await request('/profile/picture')).picture || null;
+}
+
+export async function uploadPicture(file) {
+  if (!file) fail('Choose a picture first.');
+  const ext = file.name.toLowerCase().split('.').pop();
+  const typeOk = !file.type || ['image/jpeg', 'image/png'].includes(file.type);
+  if (!['jpg', 'jpeg', 'png'].includes(ext) || !typeOk) fail('Only JPG, JPEG and PNG pictures are supported.');
+  if (file.size === 0) fail('The file is empty.');
+  if (file.size > MAX_PICTURE_BYTES) fail('The picture is too large. Choose an image up to 5 MB.');
+  const form = new FormData();
+  form.append('file', file);
+  return (await request('/profile/picture', { method: 'PUT', form })).picture || null;
+}
+
+export async function removePicture() {
+  await request('/profile/picture', { method: 'DELETE' });
+  return null;
+}
+
 // Step 2: apply the reviewed skills and profile information to the developer profile.
 export async function confirmCv(devId, { skills, info = {} }) {
   await request('/profile/cv/confirm', { method: 'POST', json: { skills, profile: info } });

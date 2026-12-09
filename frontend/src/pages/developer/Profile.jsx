@@ -4,6 +4,7 @@ import * as api from '../../api/api.js';
 import { useToast } from '../../components/toast.jsx';
 import { Field, PageHead } from '../../components/ui.jsx';
 import SkillPicker from '../../components/SkillPicker.jsx';
+import PictureUpload from '../../components/PictureUpload.jsx';
 
 const FIELDS = ['fullName', 'title', 'location', 'contact', 'education', 'experience', 'bio'];
 
@@ -43,6 +44,8 @@ export default function Profile() {
       <PageHead title="Manage Profile" subtitle="Your details and the skills you claim. GitHub analysis verifies these skills.">
         <span className="chip">Profile completion: {percent}%</span>
       </PageHead>
+
+      <PictureUpload name={profile.fullName} />
 
       <div className="grid2">
         <section className="card stack">

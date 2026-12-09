@@ -49,7 +49,7 @@ const MENU_LINKS = {
 const ROLE_LABEL = { admin: 'Admin portal', developer: 'Developer', recruiter: 'Recruiter' };
 
 export default function Layout({ role }) {
-  const { user, profile, signOut } = useAuth();
+  const { user, profile, picture, signOut } = useAuth();
   const nav = useNavigate();
   const location = useLocation();
   const [asking, setAsking] = useState(false);
@@ -98,7 +98,7 @@ export default function Layout({ role }) {
           </div>
           <div className="bar-right">
             <NotificationMenu role={role} profile={profile} />
-            <ProfileMenu name={name} email={user.email} links={MENU_LINKS[role]} onLogout={() => setAsking(true)} />
+            <ProfileMenu name={name} email={user.email} picture={picture} avatar={role !== 'admin'} links={MENU_LINKS[role]} onLogout={() => setAsking(true)} />
           </div>
         </header>
         <main className="main">

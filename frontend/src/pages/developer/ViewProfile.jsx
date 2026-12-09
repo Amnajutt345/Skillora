@@ -2,17 +2,17 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { verificationRows } from '../../lib/verify.js';
 import { Chip, Empty, fmtDate } from '../../components/ui.jsx';
+import Avatar from '../../components/Avatar.jsx';
 
 const BADGE = { verified: ['ok', '✓ Verified'], not_found: ['warn', '✗ Not found on GitHub'], not_analyzed: ['', 'Not analyzed'] };
 
 export default function ViewProfile() {
-  const { profile } = useAuth();
-  const initials = profile.fullName.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
+  const { profile, picture } = useAuth();
   const rows = verificationRows(profile);
   return (
     <div>
       <section className="card row" style={{ gap: 20, alignItems: 'center' }}>
-        <div className="avatar">{initials}</div>
+        <Avatar src={picture} name={profile.fullName} size="lg" />
         <div style={{ flex: 1 }}>
           <h1>{profile.fullName}</h1>
           <p className="muted">{profile.title || 'No professional title yet'}{profile.location && ` · ${profile.location}`}</p>

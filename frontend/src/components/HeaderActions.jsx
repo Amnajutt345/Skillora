@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import * as api from '../api/api.js';
 import { fmtDate } from './ui.jsx';
+import Avatar from './Avatar.jsx';
 
 // Closes a popup on outside click or Escape and gives focus back to its button.
 function usePopup() {
@@ -112,7 +113,8 @@ export function NotificationMenu({ role, profile }) {
 }
 
 // `links` are the role's existing pages: [{ to, label }]. Logout opens a confirmation.
-export function ProfileMenu({ name, email, links, onLogout }) {
+// `avatar` is true for developers and recruiters (profile picture or initials); admins keep the plain icon.
+export function ProfileMenu({ name, email, picture, avatar, links, onLogout }) {
   const { open, setOpen, close, wrap, button } = usePopup();
   const menu = useRef(null);
 
@@ -134,19 +136,22 @@ export function ProfileMenu({ name, email, links, onLogout }) {
       <button
         ref={button}
         type="button"
-        className="icon-btn"
+        className={`icon-btn ${avatar ? 'avatar-btn' : ''}`}
         aria-label="Profile menu"
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
       >
-        <UserIcon />
+        {avatar ? <Avatar src={picture} name={name} size="sm" /> : <UserIcon />}
       </button>
       {open && (
         <div className="popup profile-popup" role="menu" aria-label="Profile" ref={menu} onKeyDown={onMenuKey}>
-          <div className="profile-id">
-            <b>{name || 'Account'}</b>
-            {email && <span className="muted">{email}</span>}
+          <div className={`profile-id ${avatar ? 'with-avatar' : ''}`}>
+            {avatar && <Avatar src={picture} name={name} size="md" />}
+            <div className="profile-id-text">
+              <b>{name || 'Account'}</b>
+              {email && <span className="muted">{email}</span>}
+            </div>
           </div>
           {links.map((l) => (
             <Link key={l.to} to={l.to} role="menuitem" className="menu-item" onClick={() => close()}>

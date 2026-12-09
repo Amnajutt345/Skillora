@@ -295,6 +295,11 @@ class CatalogueSkillOut(ORMBase):
     name: str
 
 
+class PictureOut(BaseModel):
+    # data: URL of the stored 256x256 picture, or null when none is uploaded
+    picture: str | None = None
+
+
 class ProfileSkillsOut(BaseModel):
     skills: list[SkillOut]
 

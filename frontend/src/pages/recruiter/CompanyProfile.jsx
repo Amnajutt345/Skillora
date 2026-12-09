@@ -3,6 +3,7 @@ import { useAuth } from '../../context/AuthContext.jsx';
 import * as api from '../../api/api.js';
 import { useToast } from '../../components/toast.jsx';
 import { Chip, Field, PageHead, fmtDate } from '../../components/ui.jsx';
+import PictureUpload from '../../components/PictureUpload.jsx';
 
 const FIELDS = ['recruiterName', 'companyName', 'description', 'industry', 'website', 'contact', 'location'];
 export const STATUS = {
@@ -53,6 +54,8 @@ export default function CompanyProfile() {
       )}
       {status === 'pending' && <div className="alert info">Submitted {fmtDate(profile.approval.submittedAt)}. Waiting for an administrator to review your company.</div>}
       {status === 'approved' && <div className="alert ok">Your company is approved.</div>}
+
+      <PictureUpload name={profile.recruiterName} />
 
       <div className="grid2">
         <section className="card stack">
