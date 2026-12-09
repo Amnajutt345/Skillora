@@ -95,6 +95,7 @@ function mirror(user, backendProfile, skillRows, recruiterProfile) {
   u.email = user.email;
   u.role = user.role;
   u.status = 'active';
+  if (user.name) u.name = user.name;
 
   let profile = null;
   if (user.role === 'developer' && backendProfile) {
@@ -269,7 +270,7 @@ export function getCurrent() {
   const user = db.users.find((u) => u.id === id);
   if (!user || user.status !== 'active') return null;
   const profile = user.role === 'developer' ? db.developers.find((d) => d.userId === id) : user.role === 'recruiter' ? db.recruiters.find((r) => r.userId === id) : null;
-  return { user: { id: user.id, email: user.email, role: user.role }, profile };
+  return { user: { id: user.id, email: user.email, role: user.role, name: user.name }, profile };
 }
 
 const withUser = (db, rec) => {

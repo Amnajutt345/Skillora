@@ -57,9 +57,6 @@ export default function GitHub() {
 
       <section className="card stack">
         <h2>Connect and pull</h2>
-        <div className="alert info">
-          Repositories are pulled from the public GitHub API using your username. GitHub OAuth sign-in will be added through the Skillora backend.
-        </div>
         <div className="row">
           <Field label="GitHub username">
             <input className="in" value={username} onChange={(e) => setUsername(e.target.value)} placeholder="Enter your GitHub username" />
@@ -124,6 +121,7 @@ export default function GitHub() {
           title="Disconnect GitHub"
           message="This removes the pulled repositories and the analysis results from your profile."
           confirmLabel="Disconnect"
+          showClose={false}
           danger
           onCancel={() => setAsking(false)}
           onConfirm={async () => {

@@ -21,9 +21,6 @@ Page for creating new job postings.
 ### Developers
 Page for browsing developers.
 
-### Help
-Help and support page for recruiters.
-
 ### Jobs
 Page for recruiter job management.
 
@@ -42,7 +39,6 @@ recruiter/
 ├── CreateJob.jsx
 ├── Dashboard.jsx
 ├── Developers.jsx
-├── Help.jsx
 ├── Jobs.jsx
 ├── RequirementsReview.jsx
 ├── Settings.jsx

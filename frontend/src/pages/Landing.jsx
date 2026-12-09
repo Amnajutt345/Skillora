@@ -1,5 +1,6 @@
 import { Link, Navigate } from 'react-router-dom';
 import { homeFor, useAuth } from '../context/AuthContext.jsx';
+import Logo from '../components/Logo.jsx';
 
 const FEATURES = [
   ['CV Skill Extraction', 'Upload your CV and review the skills extracted from it.'],
@@ -15,9 +16,8 @@ export default function Landing() {
   return (
     <div className="landing">
       <header className="topbar landing-nav">
-        <b className="brand dark">Skillora</b>
-        <nav className="row" style={{ alignItems: 'center', gap: 20 }} aria-label="Main">
-          <a href="#features">Features</a>
+        <Logo to="/" tone="dark" />
+        <nav className="row landing-actions" aria-label="Main">
           <Link className="btn ghost" to="/login">Login</Link>
           <Link className="btn" to="/register">Get Started</Link>
         </nav>
@@ -40,7 +40,6 @@ export default function Landing() {
           <div className="card"><h2>Recruiter</h2><ol><li>Create company profile.</li><li>Publish a job.</li><li>Review recommended developers.</li><li>Shortlist candidates.</li></ol></div>
         </div>
       </section>
-      <footer className="landing-foot"><span>About Skillora</span><span><Link to="/login">Login</Link> · <Link to="/register">Register</Link> · <Link to="/admin/login">Admin</Link></span></footer>
     </div>
   );
 }

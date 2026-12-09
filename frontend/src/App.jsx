@@ -18,7 +18,6 @@ import DevSkillReco from './pages/developer/SkillRecommendations.jsx';
 import DevApplications from './pages/developer/Applications.jsx';
 import DevNotifications from './pages/developer/Notifications.jsx';
 import DevSettings from './pages/developer/Settings.jsx';
-import DevHelp from './pages/developer/Help.jsx';
 import CompanyProfile from './pages/recruiter/CompanyProfile.jsx';
 import RecDashboard from './pages/recruiter/Dashboard.jsx';
 import RecJobs from './pages/recruiter/Jobs.jsx';
@@ -27,7 +26,6 @@ import RecRequirements from './pages/recruiter/RequirementsReview.jsx';
 import RecDevelopers from './pages/recruiter/Developers.jsx';
 import RecCandidate from './pages/recruiter/Candidate.jsx';
 import RecSettings from './pages/recruiter/Settings.jsx';
-import RecHelp from './pages/recruiter/Help.jsx';
 import AdminDashboard from './pages/admin/Dashboard.jsx';
 import AdminDevelopers from './pages/admin/Developers.jsx';
 import AdminCompanies from './pages/admin/Companies.jsx';
@@ -62,7 +60,6 @@ export default function App() {
         <Route path="applications" element={<DevApplications />} />
         <Route path="notifications" element={<DevNotifications />} />
         <Route path="settings" element={<DevSettings />} />
-        <Route path="help" element={<DevHelp />} />
       </Route>
 
       <Route path="/recruiter" element={<Layout role="recruiter" />}>
@@ -75,7 +72,6 @@ export default function App() {
         <Route path="developers" element={<RecDevelopers />} />
         <Route path="candidates/:devId" element={<RecCandidate />} />
         <Route path="settings" element={<RecSettings />} />
-        <Route path="help" element={<RecHelp />} />
       </Route>
 
       <Route path="/admin" element={<Layout role="admin" />}>

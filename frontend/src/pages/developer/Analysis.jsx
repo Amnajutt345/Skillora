@@ -83,11 +83,6 @@ const run = async () => {
       </PageHead>
 
       <section className="card stack">
-        <h2>How the evidence is found</h2>
-        <p className="muted">
-          For each selected repository Skillora reads the <b>languages</b> GitHub reports, the repository <b>topics</b>, and the <b>libraries</b> listed in
-          <code> package.json</code> and <code>requirements.txt</code>. Library-based evidence shows which frameworks you actually use, not only which language you wrote.
-        </p>
         <p className="muted">
           {batch.length} repositor{batch.length === 1 ? 'y' : 'ies'} will be analyzed
           {repos.filter((r) => r.selected).length > MAX_REPOS_PER_ANALYSIS && ` (the ${MAX_REPOS_PER_ANALYSIS} most recently updated of your selection, to stay within GitHub's rate limit)`}.

@@ -12,7 +12,7 @@ export function Field({ label, children, hint }) {
   );
 }
 
-export function Modal({ title, onClose, children, wide = false }) {
+export function Modal({ title, onClose, children, wide = false, showClose = true }) {
   useEffect(() => {
     const onKey = (e) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', onKey);
@@ -23,9 +23,11 @@ export function Modal({ title, onClose, children, wide = false }) {
       <div className={`modal ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
         <div className="modal-head">
           <h2>{title}</h2>
-          <button className="btn ghost" onClick={onClose} aria-label="Close">
-            Close
-          </button>
+          {showClose && (
+            <button className="btn ghost" onClick={onClose} aria-label="Close">
+              Close
+            </button>
+          )}
         </div>
         {children}
       </div>
@@ -33,12 +35,12 @@ export function Modal({ title, onClose, children, wide = false }) {
   );
 }
 
-export function Confirm({ title, message, confirmLabel = 'Confirm', danger = false, onConfirm, onCancel }) {
+export function Confirm({ title, message, confirmLabel = 'Confirm', danger = false, showClose = true, onConfirm, onCancel }) {
   return (
-    <Modal title={title} onClose={onCancel}>
+    <Modal title={title} onClose={onCancel} showClose={showClose}>
       <p>{message}</p>
       <div className="row end">
-        <button className="btn ghost" onClick={onCancel}>
+        <button className="btn ghost" onClick={onCancel} autoFocus={!showClose}>
           Cancel
         </button>
         <button className={`btn ${danger ? 'danger' : ''}`} onClick={onConfirm}>
